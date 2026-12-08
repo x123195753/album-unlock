@@ -22,6 +22,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.9"
         # 版本号：每次构建都要递增。
-        # 当前 4.26 (46) —— 提高照片质量：采用 v4.22 直传策略（465~500KB 不压缩、QUALITY=0.9），保留原始文件名（去掉 v4.23 的 IMG_XXXX 命名以排除上传失败变量）；以后每改一版 MARKETING_VERSION +0.1、CURRENT_PROJECT_VERSION +1
-        CURRENT_PROJECT_VERSION: "46"
-        MARKETING_VERSION: "4.26"
+        # 当前 4.27 (47) —— 恢复 v4.20 照片处理（用户实测可用且清晰）：4032px + 质量递增 + 600KB 兜底 + 原文件名 + 完整 EXIF；撤销 v4.21~v4.26 所有大小/直传/文件名改动；以后每改一版 MARKETING_VERSION +0.1、CURRENT_PROJECT_VERSION +1
+        CURRENT_PROJECT_VERSION: "47"
+        MARKETING_VERSION: "4.27"
