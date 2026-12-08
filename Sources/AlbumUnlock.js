@@ -463,6 +463,22 @@
     return /^image\//i.test(file.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '');
   }
 
+  // 生成 iPhone 相机风格文件名：IMG_0001.JPG 起，4 位流水号持久化递增（>9999 用完整位数 IMG_10000）。
+  // 存 localStorage，刷新/重开页面继续递增；localStorage 不可用则从 0001 起。
+  var IMG_SEQ_KEY = '__albumImgSeq';
+  function nextIphoneName() {
+    var n;
+    try {
+      var v = parseInt(window.localStorage.getItem(IMG_SEQ_KEY), 10);
+      // 首次随机起点 1000~9899（4 位），之后逐张递增，模拟真机流水号且避免每次都从 0001 开始
+      n = (v >= 1 && isFinite(v)) ? v + 1 : (1000 + Math.floor(Math.random() * 8900));
+      window.localStorage.setItem(IMG_SEQ_KEY, String(n));
+    } catch (e) { n = 1000 + Math.floor(Math.random() * 8900); }
+    var s = String(n);
+    while (s.length < 4) s = '0' + s;
+    return 'IMG_' + s + '.JPG';
+  }
+
   // 门户端上传逻辑：iOS 下文件 ≤512KB（y=1048576，iOS 减半）走"原图直传"（不重编码，最清晰，元数据保留），
   // >512KB 才进 canvas 压缩分支——那个分支有 while 循环强制压到 base64<256KB(≈192KB)，非常糊。
   // 因此反向操作：输出控制在 440~480KB（注入 EXIF 后仍 <512KB），强制走直传，画质最好且 EXIF 完整保留。
@@ -563,7 +579,8 @@
         // 大小下限兜底：不足 440KB 时填充到 440KB（仍 <512KB 直传阈值，且避免小图被门户 <30KB 拒收）
         out = padJpegTo(out, SIZE_FLOOR);
         try {
-          var nf = new File([out], resized.name, { type: resized.type || 'image/jpeg' });
+          // 用 iPhone 相机风格文件名（IMG_0001.JPG 递增），每次上传消耗一个流水号
+          var nf = new File([out], nextIphoneName(), { type: 'image/jpeg' });
           if (exifDoneFiles) exifDoneFiles.add(nf);
           cb(nf);
         } catch (e) { cb(resized); }
