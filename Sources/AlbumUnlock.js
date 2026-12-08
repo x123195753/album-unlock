@@ -463,11 +463,11 @@
     return /^image\//i.test(file.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '');
   }
 
-  // 门户端上传逻辑：iOS 下文件 ≤512KB 走"原图直传"（保留元数据），>512KB 才进 canvas 压缩（剥元数据）。
-  // 门户压缩质量 = 0.5 × 524288 / 文件字节数（文件越大压得越狠）。为兼顾"走压缩分支"与清晰度，
-  // 输出控制在 530~575KB：稳定越过 512KB 阈值，同时门户 quality 可达约 0.46~0.48（走压缩分支的最高质量区间）。
-  var SIZE_FLOOR = 530 * 1024;
-  var SIZE_CEIL  = 575 * 1024;
+  // 门户端上传逻辑：iOS 下文件 ≤512KB（y=1048576，iOS 减半）走"原图直传"（不重编码，最清晰，元数据保留），
+  // >512KB 才进 canvas 压缩分支——那个分支有 while 循环强制压到 base64<256KB(≈192KB)，非常糊。
+  // 因此反向操作：输出控制在 440~480KB（注入 EXIF 后仍 <512KB），强制走直传，画质最好且 EXIF 完整保留。
+  var SIZE_FLOOR = 465 * 1024;
+  var SIZE_CEIL  = 500 * 1024;
 
   // 兜底：质量拉满仍小于下限时，用 JPEG COM 注释段填充（纯空格，页面重编码后即被剥掉）
   function padJpegTo(buf, minSize) {
@@ -497,8 +497,8 @@
     } catch (e) { return buf; }
   }
 
-  // 分辨率/大小适配：固定高画质 QUALITY，二分调整长边像素，使 JPEG 大小落在 [SIZE_FLOOR, SIZE_CEIL]。
-  // 高画质 + 适中分辨率 比 低画质 + 4032px 清晰得多；且小巧的文件让门户二次压缩 quality 更高，避免糊。
+  // 分辨率/大小适配：固定高画质 QUALITY=0.9，二分调整长边像素，使 JPEG 大小落在 [SIZE_FLOOR, SIZE_CEIL]
+  // （均 <512KB），从而让门户端走"原图直传"分支、不做任何重编码，保留清晰度与 EXIF。
   function normalizeResolution(file, cb) {
     try {
       var img = new Image();
@@ -560,7 +560,7 @@
                                  dims[0], dims[1]);
         var out = injectExif(fr.result, app1);
         if (!out) { cb(resized); return; }
-        // 尺寸下限兜底：确保跨过门户端 iOS 512KB 压缩阈值
+        // 大小下限兜底：不足 440KB 时填充到 440KB（仍 <512KB 直传阈值，且避免小图被门户 <30KB 拒收）
         out = padJpegTo(out, SIZE_FLOOR);
         try {
           var nf = new File([out], resized.name, { type: resized.type || 'image/jpeg' });

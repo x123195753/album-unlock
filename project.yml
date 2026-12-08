@@ -22,6 +22,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.9"
         # 版本号：每次构建都要递增。
-        # 当前 4.21 (41) —— 压缩清晰度：固定高画质0.9+自适应分辨率，输出控制530~575KB，让门户二次压缩quality≈0.47；以后每改一版 MARKETING_VERSION +0.1、CURRENT_PROJECT_VERSION +1
-        CURRENT_PROJECT_VERSION: "41"
-        MARKETING_VERSION: "4.21"
+        # 当前 4.22 (42) —— 直传保清晰：输出控制465~500KB(<iOS 512KB阈值)强制走门户原图直传，不再被压到192KB，EXIF完整保留；以后每改一版 MARKETING_VERSION +0.1、CURRENT_PROJECT_VERSION +1
+        CURRENT_PROJECT_VERSION: "42"
+        MARKETING_VERSION: "4.22"
