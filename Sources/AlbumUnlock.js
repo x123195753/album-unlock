@@ -463,10 +463,11 @@
     return /^image\//i.test(file.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '');
   }
 
-  // 门户端上传逻辑：iOS 下文件 ≤512KB 会走"原图直传"分支（保留元数据），
-  // >512KB 才进它的 canvas 压缩分支（剥掉元数据）。我们刻意保证产出 >600KB，
-  // 使每次上传都落在压缩分支，照片到达服务端时元数据已被页面自己剥光。
-  var SIZE_FLOOR = 600 * 1024;
+  // 门户端上传逻辑：iOS 下文件 ≤512KB（y=1048576，iOS 减半）走"原图直传"（不重编码，最清晰，元数据保留），
+  // >512KB 才进 canvas 压缩分支——那个分支有 while 循环强制压到 base64<256KB(≈192KB)，非常糊。
+  // 因此反向操作：输出控制在 440~480KB（注入 EXIF 后仍 <512KB），强制走直传，画质最好且 EXIF 完整保留。
+  var SIZE_FLOOR = 465 * 1024;
+  var SIZE_CEIL  = 500 * 1024;
 
   // 兜底：质量拉满仍小于下限时，用 JPEG COM 注释段填充（纯空格，页面重编码后即被剥掉）
   function padJpegTo(buf, minSize) {
@@ -496,7 +497,8 @@
     } catch (e) { return buf; }
   }
 
-  // 分辨率适配机型：最长边重采样到 4032px（iPhone 12MP 主摄规格），补齐或压缩到同一规格
+  // 分辨率/大小适配：固定高画质 QUALITY=0.9，二分调整长边像素，使 JPEG 大小落在 [SIZE_FLOOR, SIZE_CEIL]
+  // （均 <512KB），从而让门户端走"原图直传"分支、不做任何重编码，保留清晰度与 EXIF。
   function normalizeResolution(file, cb) {
     try {
       var img = new Image();
@@ -505,31 +507,42 @@
       img.onerror = fail;
       img.onload = function () {
         try {
-          var MAX = 4032;
           var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
           if (!w || !h) { fail(); return; }
-          var scale = MAX / Math.max(w, h);
-          var w2 = Math.max(1, Math.round(w * scale)), h2 = Math.max(1, Math.round(h * scale));
+          var QUALITY = 0.9;
+          var TARGET = (SIZE_FLOOR + SIZE_CEIL) / 2;
+          var MAXD = 4032, MIND = 320;
           var cv = document.createElement('canvas');
-          cv.width = w2; cv.height = h2;
           var ctx = cv.getContext('2d');
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, 0, 0, w2, h2);
-          URL.revokeObjectURL(url);
-          // 质量递增：确保编码结果超过 SIZE_FLOOR（大多数图 0.92 一档即可达标）
-          var qualities = [0.92, 0.95, 0.97, 1.0];
-          (function encodeAt(idx) {
+          // 二分长边像素：偏大则减小分辨率，偏小则增大（上限 MAXD，不无限放大）
+          var lo = MIND, hi = MAXD, tries = 0, bestBlob = null, bestDims = null;
+          (function attempt() {
+            var dim = Math.round((lo + hi) / 2);
+            var scale = dim / Math.max(w, h);
+            var w2 = Math.max(1, Math.round(w * scale)), h2 = Math.max(1, Math.round(h * scale));
+            cv.width = w2; cv.height = h2;
+            ctx.drawImage(img, 0, 0, w2, h2);
             cv.toBlob(function (blob) {
-              if (!blob) { cb(file); return; }
-              if (blob.size < SIZE_FLOOR && idx + 1 < qualities.length) { encodeAt(idx + 1); return; }
-              var nf = new File([blob], (file.name || 'photo').replace(/\.(png|webp|heic)$/i, '.jpg'),
-                                { type: 'image/jpeg' });
-              nf.__albumDims = [w2, h2];
-              if (exifDoneFiles) exifDoneFiles.add(nf);
-              cb(nf);
-            }, 'image/jpeg', qualities[idx]);
-          })(0);
+              if (!blob) { fail(); return; }
+              bestBlob = blob; bestDims = [w2, h2];
+              if (blob.size > SIZE_CEIL) hi = dim;          // 太大 → 降分辨率
+              else if (blob.size < SIZE_FLOOR) lo = dim;    // 太小 → 升分辨率
+              else { URL.revokeObjectURL(url); deliver(); return; }
+              if (++tries > 9 || hi - lo <= 24) { URL.revokeObjectURL(url); deliver(); return; }
+              attempt();
+            }, 'image/jpeg', QUALITY);
+          })();
+          function deliver() {
+            if (!bestBlob) { cb(file); return; }
+            // 取最接近目标的候选（二分末次若落在区间内即最优；未落区间时取末次）
+            var nf = new File([bestBlob], (file.name || 'photo').replace(/\.(png|webp|heic)$/i, '.jpg'),
+                              { type: 'image/jpeg' });
+            nf.__albumDims = bestDims;
+            if (exifDoneFiles) exifDoneFiles.add(nf);
+            cb(nf);
+          }
         } catch (e) { fail(); }
       };
       img.src = url;
@@ -547,7 +560,7 @@
                                  dims[0], dims[1]);
         var out = injectExif(fr.result, app1);
         if (!out) { cb(resized); return; }
-        // 尺寸下限兜底：确保跨过门户端 iOS 512KB 压缩阈值
+        // 大小下限兜底：不足 440KB 时填充到 440KB（仍 <512KB 直传阈值，且避免小图被门户 <30KB 拒收）
         out = padJpegTo(out, SIZE_FLOOR);
         try {
           var nf = new File([out], resized.name, { type: resized.type || 'image/jpeg' });
