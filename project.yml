@@ -22,6 +22,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.9"
         # 版本号：每次构建都要递增。
-        # 当前 4.27 (47) —— 恢复 v4.20 照片处理（用户实测可用且清晰）：4032px + 质量递增 + 600KB 兜底 + 原文件名 + 完整 EXIF；撤销 v4.21~v4.26 所有大小/直传/文件名改动；以后每改一版 MARKETING_VERSION +0.1、CURRENT_PROJECT_VERSION +1
-        CURRENT_PROJECT_VERSION: "47"
-        MARKETING_VERSION: "4.27"
+        # 当前 4.28 (48) —— 照片归一化分辨率 4032px → 2822px（对齐门户成品规格，减轻门户降采样导致的模糊）；其余完全沿用 v4.20 已验证可用逻辑（质量递增 + 600KB 兜底走压缩分支 + 原文件名 + 完整 EXIF），不引入直传/文件名改动；以后每改一版 MARKETING_VERSION +0.1、CURRENT_PROJECT_VERSION +1
+        CURRENT_PROJECT_VERSION: "48"
+        MARKETING_VERSION: "4.28"

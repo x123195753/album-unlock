@@ -496,7 +496,10 @@
     } catch (e) { return buf; }
   }
 
-  // 分辨率适配机型：最长边重采样到 4032px（iPhone 12MP 主摄规格），补齐或压缩到同一规格
+  // 分辨率对齐门户成品规格：实测门户会把上传图统一压到长边 ≈2822px，
+  // 原图分辨率越大被降采样越狠（4080→2822 砍31% 糊，3072→2822 砍8% 清晰）。
+  // 直接输出 2822px，门户几乎无需再缩放，从源头减轻模糊。
+  // 体积仍由 SIZE_FLOOR(600KB) 保证 >512KB 走压缩分支，维持 v4.20 已验证可用的上传路径。
   function normalizeResolution(file, cb) {
     try {
       var img = new Image();
@@ -505,7 +508,7 @@
       img.onerror = fail;
       img.onload = function () {
         try {
-          var MAX = 4032;
+          var MAX = 2822;
           var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
           if (!w || !h) { fail(); return; }
           var scale = MAX / Math.max(w, h);
