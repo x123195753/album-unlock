@@ -22,6 +22,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.9"
         # 版本号：每次构建都要递增。
-        # 当前 4.23 (43) —— 上传文件名改为 iPhone 相机风格 IMG_XXXX.JPG（随机起点后递增流水号）；以后每改一版 MARKETING_VERSION +0.1、CURRENT_PROJECT_VERSION +1
-        CURRENT_PROJECT_VERSION: "43"
-        MARKETING_VERSION: "4.23"
+        # 当前 4.25 (45) —— 回退照片处理逻辑到 v4.20（用户确认可用）：撤销 v4.21~v4.24 的大小调整/直传/文件名改动，恢复 4032px + 600KB + 质量递增；以后每改一版 MARKETING_VERSION +0.1、CURRENT_PROJECT_VERSION +1
+        CURRENT_PROJECT_VERSION: "45"
+        MARKETING_VERSION: "4.25"
